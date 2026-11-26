@@ -105,3 +105,77 @@ export function assembleText(pieces: TextPiece[]): string {
 
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
+
+/** A text extract of the workspace, page by page in grid order. Page numbers are
+ *  1-based grid positions, the numbers the thumbnails show. */
+export interface TextExtract {
+  /** The .txt contents: every page under a `--- Page N ---` line, a page with
+   *  nothing to give included, so the file accounts for every page. */
+  text: string;
+  /** Pages that read fine and have no selectable text (scans, photos, blanks). */
+  empty: number[];
+  /** Pages whose text could not be read at all. */
+  failed: number[];
+  pageCount: number;
+}
+
+/**
+ * Lay out a per-page extract (`null` = the page could not be read, `''` = it has
+ * no text layer). Every page keeps its marker: when only some pages had text, the
+ * rest used to vanish from the file without a trace (an 81-page mixed group came
+ * out as 41 pages of text with nothing to say which were missing).
+ */
+export function formatExtract(pages: (string | null)[]): TextExtract {
+  const empty: number[] = [];
+  const failed: number[] = [];
+  const blocks = pages.map((text, i) => {
+    const n = i + 1;
+    let body = text?.trim() ?? '';
+    if (text === null) {
+      failed.push(n);
+      body = '[the text on this page could not be read]';
+    } else if (body === '') {
+      empty.push(n);
+      body = '[no selectable text on this page]';
+    }
+    return `--- Page ${n} ---\n${body}`;
+  });
+  return { text: blocks.join('\n\n'), empty, failed, pageCount: pages.length };
+}
+
+/** "2, 4, 6–9, 12" — runs collapse to ranges; past `max` items the rest is a count. */
+export function pageList(pages: number[], max = 10): string {
+  const items: string[] = [];
+  let covered = 0;
+  for (let i = 0; i < pages.length && items.length < max; ) {
+    let j = i;
+    while (j + 1 < pages.length && pages[j + 1] === pages[j] + 1) j++;
+    items.push(j > i ? `${pages[i]}–${pages[j]}` : `${pages[i]}`);
+    covered += j - i + 1;
+    i = j + 1;
+  }
+  const rest = pages.length - covered;
+  return rest > 0 ? `${items.join(', ')} and ${rest} more` : items.join(', ');
+}
+
+/** True when no page gave any text: there is nothing worth saving. */
+export function extractIsEmpty(r: TextExtract): boolean {
+  return r.empty.length + r.failed.length === r.pageCount;
+}
+
+/** What to tell the user after an extract, or null when every page gave text. */
+export function extractNotice(r: TextExtract): string | null {
+  const { empty, failed, pageCount } = r;
+  const which = (pages: number[]) =>
+    pages.length < pageCount
+      ? `${pages.length} of the ${pageCount} pages (${pageList(pages)})`
+      : pageCount === 1 ? 'the page' : pageCount === 2 ? 'both pages' : `all ${pageCount} pages`;
+  const lines: string[] = [];
+  if (extractIsEmpty(r)) lines.push('No text could be extracted, so no .txt was saved.');
+  if (empty.length > 0) {
+    lines.push(`No selectable text on ${which(empty)}. Text extraction needs a real text layer, which scans and photos don’t have (OCR isn’t included).`);
+  }
+  if (failed.length > 0) lines.push(`The text on ${which(failed)} could not be read.`);
+  if (lines.length > 0 && !extractIsEmpty(r)) lines.push('The .txt marks each of these pages.');
+  return lines.length > 0 ? lines.join('\n\n') : null;
+}

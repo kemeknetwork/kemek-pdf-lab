@@ -5,7 +5,7 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy, PDFWorker 
 import { buildFormFields, normalizeRect, type RawWidget } from './form-detect.js';
 import { shouldKeepImage, imageDedupeKey } from './extract-images.js';
 import { buildMetadataFields, type DocumentMetadata } from './inspect.js';
-import { assembleText, displayPiece, type TextPiece } from './text-extract.js';
+import { assembleText, displayPiece, formatExtract, type TextExtract, type TextPiece } from './text-extract.js';
 import { crc32 } from '#lib/utils/zip.js';
 import type { FormField, FormFieldOption } from './types.js';
 
@@ -535,19 +535,23 @@ export async function extractEmbeddedImages(documentId: string): Promise<Blob[]>
  * Extract selectable text (4.5) in the workspace's CURRENT page order — so
  * reorder/delete are reflected, unlike extractEmbeddedImages which pulls from
  * source originals. Each page's positioned text runs (pdfjs getTextContent) are
- * reassembled into reading order by the pure {@link assembleText}; pages are
- * joined by a blank line. A page that has no text layer (scanned image) simply
- * contributes nothing, and a per-page failure never sinks the whole extract.
+ * reassembled into reading order by the pure {@link assembleText}, and
+ * {@link formatExtract} lays the pages out with a marker each. A page with no text
+ * layer (a scan, an imported photo) and a page that fails to read both keep their
+ * place and are counted, so the caller can say which pages gave nothing.
  */
 export async function extractText(
 	pages: { sourceDocumentId: string; originalIndex: number; rotation?: number }[]
-): Promise<string> {
-	const out: string[] = [];
+): Promise<TextExtract> {
+	const out: (string | null)[] = [];
 	for (const p of pages) {
 		const doc = docCache.get(p.sourceDocumentId);
-		if (!doc) continue;
+		if (!doc) {
+			out.push(null);
+			continue;
+		}
 
-		let pageText = '';
+		let pageText: string | null = null;
 		try {
 			const page = await doc.getPage(p.originalIndex + 1);
 			// Reading order is the order as DISPLAYED: the page's own /Rotate plus
@@ -564,14 +568,13 @@ export async function extractText(
 			}
 			pageText = assembleText(pieces);
 		} catch (e) {
-			// A page that fails to extract contributes nothing rather than sinking the
-			// whole document — but log it so a systematic failure isn't silent.
+			// One unreadable page must not sink the extract; it is reported as failed.
 			console.warn(`Text extraction failed for page ${p.originalIndex + 1}:`, e);
 		}
 		out.push(pageText);
 	}
 
-	return out.join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
+	return formatExtract(out);
 }
 
 /**

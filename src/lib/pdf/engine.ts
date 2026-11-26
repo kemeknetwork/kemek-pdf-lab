@@ -16,4 +16,5 @@ export {
 export { DamagedPdfError, decryptPdf, isPasswordRequired, WrongPasswordError } from './decrypt.js';
 export { openSources, renderExport } from './operator.js';
 export { splitGroups } from './split.js';
+export { extractIsEmpty, extractNotice } from './text-extract.js';
 export { makeZip } from '#lib/utils/zip.js';

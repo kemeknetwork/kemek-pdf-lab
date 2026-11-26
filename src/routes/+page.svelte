@@ -479,15 +479,18 @@
     const current = pages;
     const base = sanitizeBaseName(defaultBaseName('text'));
     await runJob('Extract text', 20, async () => {
-      const { extractText } = await pdfEngine();
-      const text = await extractText(current);
+      const { extractText, extractIsEmpty, extractNotice } = await pdfEngine();
+      const result = await extractText(current);
       exportProgress = 80;
-      if (text.trim() === '') {
-        alert('No selectable text found — this PDF looks like scanned images. Text extraction needs a real text layer (OCR isn’t included).');
+      const notice = extractNotice(result);
+      if (extractIsEmpty(result)) {
+        alert(notice);
         return;
       }
-      await saveText(text, base + '.txt');
+      await saveText(result.text, base + '.txt');
       exportProgress = 100;
+      // Pages that gave no text are named, not just left out of the file.
+      if (notice) alert(notice);
     });
   }
 

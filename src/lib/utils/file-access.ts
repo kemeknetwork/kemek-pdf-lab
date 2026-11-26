@@ -28,7 +28,9 @@ const IMAGE_TYPES: Record<'png' | 'jpeg', SaveType> = {
 	jpeg: { description: 'JPEG Image', mime: 'image/jpeg', ext: '.jpg' }
 };
 
-async function saveBytes(bytes: Uint8Array, suggestedName: string, type: SaveType): Promise<void> {
+/** Resolves false when the user backs out of the save picker, true once the file is
+ *  written or handed to the browser's download. */
+async function saveBytes(bytes: Uint8Array, suggestedName: string, type: SaveType): Promise<boolean> {
 	if ('showSaveFilePicker' in window) {
 		try {
 			const handle = await (window as unknown as FilePickerWindow).showSaveFilePicker({
@@ -38,9 +40,9 @@ async function saveBytes(bytes: Uint8Array, suggestedName: string, type: SaveTyp
 			const writable = await handle.createWritable();
 			await writable.write(bytes as BlobPart);
 			await writable.close();
-			return;
+			return true;
 		} catch (e) {
-			if ((e as DOMException).name === 'AbortError') return;
+			if ((e as DOMException).name === 'AbortError') return false;
 			// Only TypeError means "this browser exposed the API but it's unusable";
 			// anything else is a real write failure and must not silently fall back.
 			if ((e as DOMException).name !== 'TypeError') throw e;
@@ -60,6 +62,7 @@ async function saveBytes(bytes: Uint8Array, suggestedName: string, type: SaveTyp
 	// fallback) start reading the blob after click() returns, and an early revoke
 	// fails or empties the download.
 	setTimeout(() => URL.revokeObjectURL(url), 60_000);
+	return true;
 }
 
 /**
@@ -83,15 +86,15 @@ export function sanitizeBaseName(name: string): string {
 	return clean || 'document';
 }
 
-export function savePdf(bytes: Uint8Array, suggestedName: string): Promise<void> {
+export function savePdf(bytes: Uint8Array, suggestedName: string): Promise<boolean> {
 	return saveBytes(bytes, suggestedName, PDF_TYPE);
 }
 
-export function saveZip(bytes: Uint8Array, suggestedName: string): Promise<void> {
+export function saveZip(bytes: Uint8Array, suggestedName: string): Promise<boolean> {
 	return saveBytes(bytes, suggestedName, ZIP_TYPE);
 }
 
-export function saveText(text: string, suggestedName: string): Promise<void> {
+export function saveText(text: string, suggestedName: string): Promise<boolean> {
 	return saveBytes(new TextEncoder().encode(text), suggestedName, TEXT_TYPE);
 }
 
@@ -99,7 +102,7 @@ export function saveImage(
 	bytes: Uint8Array,
 	suggestedName: string,
 	format: 'png' | 'jpeg'
-): Promise<void> {
+): Promise<boolean> {
 	return saveBytes(bytes, suggestedName, IMAGE_TYPES[format]);
 }
 

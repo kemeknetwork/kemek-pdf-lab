@@ -487,7 +487,8 @@
         alert(notice);
         return;
       }
-      await saveText(result.text, base + '.txt');
+      // Backing out of the save picker means there is no .txt for the notice to describe.
+      if (!(await saveText(result.text, base + '.txt'))) return;
       exportProgress = 100;
       // Pages that gave no text are named, not just left out of the file.
       if (notice) alert(notice);

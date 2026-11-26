@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { sanitizeBaseName } from './file-access.js';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { sanitizeBaseName, saveText } from './file-access.js';
 
 describe('sanitizeBaseName', () => {
   it('leaves an ordinary name untouched — including dashes and dots', () => {
@@ -51,5 +51,32 @@ describe('pickFiles is the only file picker', () => {
     };
     walk('src');
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('saving reports whether a file was written', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // The Text extract's notice says "the .txt marks each of these pages", so it must
+  // not run when the user backed out of the save picker.
+  it('resolves false when the user cancels the save picker', async () => {
+    vi.stubGlobal('window', {
+      showSaveFilePicker: () => Promise.reject(new DOMException('cancelled', 'AbortError'))
+    });
+    expect(await saveText('x', 'a.txt')).toBe(false);
+  });
+
+  it('resolves true once the picker\'s file is written', async () => {
+    const written: unknown[] = [];
+    vi.stubGlobal('window', {
+      showSaveFilePicker: async () => ({
+        createWritable: async () => ({
+          write: async (d: unknown) => void written.push(d),
+          close: async () => {}
+        })
+      })
+    });
+    expect(await saveText('x', 'a.txt')).toBe(true);
+    expect(written).toHaveLength(1);
   });
 });

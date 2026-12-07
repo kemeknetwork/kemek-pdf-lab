@@ -32,10 +32,11 @@ describe('sanitizeBaseName', () => {
   });
 });
 
-describe('pickFiles is the only file picker', () => {
+describe('pickFiles is the only script-created input', () => {
   // A detached <input type=file> can be garbage-collected while its picker is
   // open, and the chosen files then land nowhere (see pickFiles). Any other
-  // site creating one would bring that back.
+  // site creating one would bring that back. Markup inputs (SignatureDialog's
+  // upload) are not checked: they are in the document while their picker is open.
   it('no source outside file-access.ts creates an <input> element', async () => {
     const { readdirSync, readFileSync } = await import('node:fs');
     const { join } = await import('node:path');

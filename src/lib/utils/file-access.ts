@@ -111,7 +111,8 @@ export function saveImage(
 // collection while the system picker covers the tab (routine on a phone) takes
 // the input and its change event with it. The user picks a file and nothing
 // happens (reproduced in Chromium, 2026-11-20). file-access.test.ts fails on
-// a file input created anywhere else.
+// createElement('input') anywhere else; a markup input (SignatureDialog's) is
+// in the document already, so the test leaves it alone.
 let openPicker: { cancel: () => void } | null = null;
 
 /**

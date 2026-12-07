@@ -92,7 +92,8 @@
   let pwResolve: ((value: string | null) => void) | null = null;
   // Guards re-entrant drops: a batch can sit awaiting a password prompt, and a
   // concurrent drop would overwrite the single pwResolve slot and strand the
-  // first file's prompt forever. Ignore new batches while one is in flight.
+  // first file's prompt forever. Queue new batches (queuedFiles) while one is
+  // in flight.
   let loadingBatch = false;
 
   let documents = $derived(getDocuments());
